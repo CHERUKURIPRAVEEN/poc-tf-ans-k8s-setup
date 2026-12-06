@@ -16,47 +16,78 @@ module "vpc_main" {
   tags                                = var.tags
 }
 
-# module "sg_ssh" {
-#   source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.1.0"
 
-#   description       = "Security group for SSH access ${var.application}"
-#   required_vpc_name = var.required_vpc_name
-#   environment       = var.environment
-#   application       = var.application
-#   project           = var.project
-#   owner             = var.owner
-#   app_owner         = var.app_owner
-#   tags              = var.tags
-
-#   ingress_rules = var.ingress_rules
-#   egress_rules  = var.egress_rules
+#-----------------------------------Existing VPC---------------------------------------------#
+data "aws_vpc" "k8s" {
+  id = module.vpc_main.vpc_id
+}
 
 
-# }
-# #------------------------------------------EC2 Instance--------------------------------------------------------#
-# module "ec2_instance" {
-#   source = "git::https://github.com/CHERUKURIPRAVEEN/aws-ec2-module.git?ref=v0.7.0"
+#-----------------------------------Control Plane Security Group--------------------------------#
+module "k8s_control_plane_sg" {
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=master"
 
-#   for_each = var.servers_details
+  region            = var.region
+  environment       = var.environment
+  environment_code  = var.environment_code
+  project           = var.project
+  application       = var.k8s_security_groups["control_plane"].application
+  application_code  = var.k8s_security_groups["control_plane"].application_code
+  description       = var.k8s_security_groups["control_plane"].description
+  owner             = var.owner
+  app_owner         = var.app_owner
+  required_vpc_name = data.aws_vpc.k8s.tags["Name"]
+  ingress_rules     = var.k8s_security_groups["control_plane"].ingress_rules
+  egress_rules      = var.k8s_security_groups["control_plane"].egress_rules
 
-#   ami_name                     = var.ami_name
-#   application                  = var.application
-#   environment                  = var.environment
-#   instance_role                = var.instance_role
-#   key_pair                     = each.value.key_pair
-#   project                      = var.project
-#   backup                       = var.backup
-#   owner                        = var.owner
-#   app_owner                    = var.app_owner
-#   description                  = var.description
-#   availability_zone            = each.value.availability_zone
-#   user_data_template_name      = var.user_data_template_name
-#   instance_type                = each.value.instance_type
-#   os_disk_size                 = each.value.os_disk_size
-#   required_vpc_name            = var.required_vpc_name
-#   tags                         = var.tags
-#   number_of_instances          = var.number_of_instances
-#   required_public_subnet_name  = each.value.required_public_subnet_name
-#   required_private_subnet_name = each.value.required_private_subnet_name
-#   security_groups              = [module.sg_ssh.security_group_id]
-# }
+  tags = merge(var.tags, {
+    node_role = "control-plane"
+  })
+}
+
+
+#-----------------------------------Worker Node Security Group--------------------------------#
+module "k8s_worker_sg" {
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=master"
+
+  region            = var.region
+  environment       = var.environment
+  environment_code  = var.environment_code
+  project           = var.project
+  application       = var.k8s_security_groups["worker"].application
+  application_code  = var.k8s_security_groups["worker"].application_code
+  description       = var.k8s_security_groups["worker"].description
+  owner             = var.owner
+  app_owner         = var.app_owner
+  required_vpc_name = data.aws_vpc.k8s.tags["Name"]
+  ingress_rules     = var.k8s_security_groups["worker"].ingress_rules
+  egress_rules      = var.k8s_security_groups["worker"].egress_rules
+
+  tags = merge(var.tags, {
+    node_role = "worker"
+  })
+}
+
+#-----------------------------------Security Group ID Mapping--------------------------------#
+locals {
+  k8s_sg_ids = {
+    control_plane = module.k8s_control_plane_sg.security_group_id
+    worker        = module.k8s_worker_sg.security_group_id
+  }
+}
+
+#-----------------------------------Kubernetes Internal Communication----------------------#
+resource "aws_vpc_security_group_ingress_rule" "k8s" {
+  for_each = var.k8s_ingress_rules
+
+  security_group_id            = local.k8s_sg_ids[each.value.target]
+  referenced_security_group_id = local.k8s_sg_ids[each.value.source]
+  ip_protocol                  = each.value.protocol
+  from_port                    = each.value.from_port
+  to_port                      = each.value.to_port
+  description                  = each.value.description
+
+  tags = merge(var.tags, {
+    Name = each.key
+  })
+}

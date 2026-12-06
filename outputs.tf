@@ -3,6 +3,21 @@ output "vpc_id" {
   value       = module.vpc_main.vpc_id
 }
 
+output "k8s_control_plane_sg_id" {
+  description = "Kubernetes Control Plane Security Group ID"
+  value       = module.k8s_control_plane_sg.security_group_id
+}
+
+output "k8s_worker_sg_id" {
+  description = "Kubernetes Worker Security Group ID"
+  value       = module.k8s_worker_sg.security_group_id
+}
+
+output "k8s_security_group_ids" {
+  description = "Map of Kubernetes security group IDs"
+  value       = local.k8s_sg_ids
+}
+
 # output "private_ips" {
 #   value = {
 #     for name, mod in module.ec2_instance :

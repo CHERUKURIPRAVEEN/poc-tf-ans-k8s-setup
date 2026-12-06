@@ -1,7 +1,7 @@
 #------------------------------------------ Global Variables --------------------------------------------------------#
 project_name = "VEENTECH"
 application  = "K8S_DEV"
-project      = "VEENTECH"
+project      = "VEEN"
 backup       = "NonProd"
 owner        = "praveen.cherukuri@veen.com"
 app_owner    = "praveen.cherukuri@veen.com"
@@ -53,37 +53,128 @@ private_subnets = [
 #   }
 # }
 
-# #------------------------------------------ SG Variables --------------------------------------------------------#
-# ingress_rules = [
-#   {
-#     protocol    = "tcp"
-#     from_port   = 22
-#     to_port     = 22
-#     cidr_ipv4   = "0.0.0.0/0"
-#     description = "SSH access"
-#   },
-#   {
-#     protocol    = "tcp"
-#     from_port   = 80
-#     to_port     = 80
-#     cidr_ipv4   = "0.0.0.0/0"
-#     description = "HTTP access"
-#   },
-#   {
-#     protocol    = "tcp"
-#     from_port   = 443
-#     to_port     = 443
-#     cidr_ipv4   = "0.0.0.0/0"
-#     description = "HTTPS access"
-#   }
-# ]
+#------------------------------------------ SG Variables --------------------------------------------------------#
+# Kubernetes Security Groups
+k8s_security_groups = {
 
-# egress_rules = [
-#   {
-#     protocol    = "-1"
-#     from_port   = 0
-#     to_port     = 0
-#     cidr_ipv4   = "0.0.0.0/0"
-#     description = "All outbound traffic"
-#   }
-# ]
+  control_plane = {
+    application      = "K8SCP"
+    application_code = "KCP"
+    description      = "Kubernetes Control Plane Security Group"
+
+    ingress_rules = []
+
+    egress_rules = [
+      {
+        protocol    = "-1"
+        from_port   = 0
+        to_port     = 0
+        cidr_ipv4   = "0.0.0.0/0"
+        description = "Allow outbound traffic"
+      }
+    ]
+  }
+
+  worker = {
+    application      = "K8SWN"
+    application_code = "KWN"
+    description      = "Kubernetes Worker Node Security Group"
+
+    ingress_rules = []
+
+    egress_rules = [
+      {
+        protocol    = "-1"
+        from_port   = 0
+        to_port     = 0
+        cidr_ipv4   = "0.0.0.0/0"
+        description = "Allow outbound traffic"
+      }
+    ]
+  }
+}
+
+# Kubernetes Internal Communication
+k8s_ingress_rules = {
+
+  api_from_workers = {
+    target      = "control_plane"
+    source      = "worker"
+    protocol    = "tcp"
+    from_port   = 6443
+    to_port     = 6443
+    description = "Kubernetes API from workers"
+  }
+
+  api_from_control_plane = {
+    target      = "control_plane"
+    source      = "control_plane"
+    protocol    = "tcp"
+    from_port   = 6443
+    to_port     = 6443
+    description = "Kubernetes API from control plane"
+  }
+
+  etcd = {
+    target      = "control_plane"
+    source      = "control_plane"
+    protocol    = "tcp"
+    from_port   = 2379
+    to_port     = 2380
+    description = "ETCD internal communication"
+  }
+
+  kubelet_control_plane = {
+    target      = "control_plane"
+    source      = "control_plane"
+    protocol    = "tcp"
+    from_port   = 10250
+    to_port     = 10250
+    description = "Control plane kubelet"
+  }
+
+  kubelet_worker = {
+    target      = "worker"
+    source      = "control_plane"
+    protocol    = "tcp"
+    from_port   = 10250
+    to_port     = 10250
+    description = "Worker kubelet"
+  }
+
+  vxlan_control_plane = {
+    target      = "control_plane"
+    source      = "control_plane"
+    protocol    = "udp"
+    from_port   = 4789
+    to_port     = 4789
+    description = "Calico VXLAN control plane"
+  }
+
+  vxlan_workers_to_control_plane = {
+    target      = "control_plane"
+    source      = "worker"
+    protocol    = "udp"
+    from_port   = 4789
+    to_port     = 4789
+    description = "Calico VXLAN from workers"
+  }
+
+  vxlan_control_plane_to_workers = {
+    target      = "worker"
+    source      = "control_plane"
+    protocol    = "udp"
+    from_port   = 4789
+    to_port     = 4789
+    description = "Calico VXLAN from control plane"
+  }
+
+  vxlan_worker_to_worker = {
+    target      = "worker"
+    source      = "worker"
+    protocol    = "udp"
+    from_port   = 4789
+    to_port     = 4789
+    description = "Calico VXLAN between workers"
+  }
+}

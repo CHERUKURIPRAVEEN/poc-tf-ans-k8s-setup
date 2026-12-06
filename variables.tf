@@ -57,6 +57,48 @@ variable "nat_gateway_mode" {
   }
 }
 
+variable "owner" {
+  description = "Email address of the EC2 instance owner."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._%+-]+@veen\\.com$", var.owner))
+    error_message = "Owner email must be a valid @veen.com address."
+  }
+}
+
+variable "app_owner" {
+  description = "Email address of the application owner."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._%+-]+@veen\\.com$", var.app_owner))
+    error_message = "Application owner email must be a valid @veen.com address."
+  }
+}
+
+variable "project" {
+  description = "Project for which EC2 instance is being created"
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = length(var.project) <= 7 || var.project == ""
+    error_message = "Project value should be maximum of 7 characters or empty"
+  }
+}
+
+variable "environment_code" {
+  description = "Environment code for the EC2 instance. Possible values: 'Dev','Qa','Stage','PreProd','Production'"
+  type        = string
+  default     = "D1"
+
+  validation {
+    condition     = length(var.environment_code) == 2
+    error_message = "Environment code should be 'D1','Q1','S1','S2','SX','P1','P2','PX','PR','PD'"
+  }
+}
+
 #-------------------------------------- VPC Variables -----------------------------------------#
 variable "vpc_name" {
   description = "vpc name"
@@ -114,17 +156,6 @@ variable "private_subnets" {
 #   default     = "ubuntu"
 # }
 
-# variable "project" {
-#   description = "Project for which EC2 instance is being created"
-#   type        = string
-#   default     = ""
-
-#   validation {
-#     condition     = length(var.project) > 7 || var.project == ""
-#     error_message = "Project value should be minimum of 8 characters or empty"
-#   }
-# }
-
 # variable "backup" {
 #   description = "Backup to which the EC2 instance belongs. Possible values: 'N/A', 'NonProd', 'Prod'"
 #   type        = string
@@ -133,26 +164,6 @@ variable "private_subnets" {
 #   validation {
 #     condition     = contains(["N/A", "NonProd", "Prod"], var.backup)
 #     error_message = "Backup must be only these values 'N/A', 'NonProd', 'Prod'."
-#   }
-# }
-
-# variable "owner" {
-#   description = "Email address of the EC2 instance owner."
-#   type        = string
-
-#   validation {
-#     condition     = can(regex("^[A-Za-z0-9._%+-]+@veen\\.com$", var.owner))
-#     error_message = "Owner email must be a valid @veen.com address."
-#   }
-# }
-
-# variable "app_owner" {
-#   description = "Email address of the application owner."
-#   type        = string
-
-#   validation {
-#     condition     = can(regex("^[A-Za-z0-9._%+-]+@veen\\.com$", var.app_owner))
-#     error_message = "Application owner email must be a valid @veen.com address."
 #   }
 # }
 
@@ -214,22 +225,72 @@ variable "private_subnets" {
 
 # #-------------------------------------- SG Variables -----------------------------------------#
 
-# variable "ingress_rules" {
-#   type = list(object({
-#     protocol    = string
-#     from_port   = number
-#     to_port     = number
-#     cidr_ipv4   = optional(string)
-#     description = optional(string)
-#   }))
-# }
+variable "k8s_security_groups" {
+  description = "Security group configuration for Kubernetes nodes"
 
-# variable "egress_rules" {
-#   type = list(object({
-#     protocol    = string
-#     from_port   = number
-#     to_port     = number
-#     cidr_ipv4   = optional(string)
-#     description = optional(string)
-#   }))
-# }
+  type = map(object({
+    application      = string
+    application_code = string
+    description      = string
+
+    ingress_rules = list(object({
+      protocol    = string
+      from_port   = number
+      to_port     = number
+      cidr_ipv4   = string
+      description = string
+    }))
+
+    egress_rules = list(object({
+      protocol    = string
+      from_port   = number
+      to_port     = number
+      cidr_ipv4   = string
+      description = string
+    }))
+  }))
+
+  validation {
+    condition = (
+      contains(keys(var.k8s_security_groups), "control_plane") &&
+      contains(keys(var.k8s_security_groups), "worker")
+    )
+
+    error_message = "Both control_plane and worker security groups must be defined."
+  }
+}
+
+variable "k8s_ingress_rules" {
+  description = "Internal Kubernetes security group communication rules"
+
+  type = map(object({
+    target      = string
+    source      = string
+    protocol    = string
+    from_port   = number
+    to_port     = number
+    description = string
+  }))
+
+  validation {
+    condition = alltrue([
+      for rule in values(var.k8s_ingress_rules) :
+      contains(["control_plane", "worker"], rule.target) &&
+      contains(["control_plane", "worker"], rule.source)
+    ])
+
+    error_message = "Source and target must be control_plane or worker."
+  }
+
+  validation {
+    condition = alltrue([
+      for rule in values(var.k8s_ingress_rules) :
+      contains(["tcp", "udp"], rule.protocol) &&
+      rule.from_port >= 0 &&
+      rule.to_port <= 65535 &&
+      rule.from_port <= rule.to_port
+    ])
+
+    error_message = "Invalid protocol or port range."
+  }
+}

@@ -64,17 +64,6 @@ variable "vpc_name" {
   default     = "VPC_BY_TF"
 }
 
-variable "create_nat_gateway" {
-  description = "Create EIP and NAT Gateway"
-  type        = bool
-  default     = false
-}
-
-variable "single_nat_gateway" {
-  type    = bool
-  default = true
-}
-
 variable "cidr_block" {
   description = "CIDR range"
   type        = string

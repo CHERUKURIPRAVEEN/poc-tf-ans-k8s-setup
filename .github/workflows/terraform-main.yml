@@ -82,7 +82,7 @@ jobs:
 
       - name: Terraform Plan
         run: |
-          terraform plan -var-file=variables/dev_ci.tfvars -out=tfplan
+          terraform plan -var-file=variables/dev.tfvars -out=tfplan
       
       - name: Show Terraform Plan
         run: terraform show -no-color tfplan
@@ -94,5 +94,5 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.terraform_destroy == true }}
         run: |
           terraform destroy \
-            -var-file=variables/dev_ci.tfvars \
+            -var-file=variables/dev.tfvars \
             -auto-approve

@@ -25,7 +25,7 @@ data "aws_vpc" "k8s" {
 
 #-----------------------------------Control Plane Security Group--------------------------------#
 module "k8s_control_plane_sg" {
-  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=master"
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.6.0"
 
   region            = var.region
   environment       = var.environment
@@ -48,7 +48,7 @@ module "k8s_control_plane_sg" {
 
 #-----------------------------------Worker Node Security Group--------------------------------#
 module "k8s_worker_sg" {
-  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=master"
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.6.0"
 
   region            = var.region
   environment       = var.environment

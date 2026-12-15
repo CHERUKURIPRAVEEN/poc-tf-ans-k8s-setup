@@ -1,9 +1,12 @@
 #------------------------------------------VPC Module--------------------------------------------------------#
 module "vpc_main" {
-  source                              = "git::https://github.com/CHERUKURIPRAVEEN/aws-vpc-module.git?ref=v0.18.0"
+  source                              = "git::https://github.com/CHERUKURIPRAVEEN/aws-vpc-module.git?ref=v0.22.0"
   region                              = var.region
+  owner                               = var.owner
+  app_owner                           = var.app_owner
   application                         = var.application
   application_code                    = var.application_code
+  description                         = var.description
   vpc_name                            = var.vpc_name
   cidr_block                          = var.cidr_block
   enable_dns_hostnames                = var.enable_dns_hostnames
@@ -25,7 +28,7 @@ data "aws_vpc" "k8s" {
 
 #-----------------------------------Control Plane Security Group--------------------------------#
 module "k8s_control_plane_sg" {
-  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.6.0"
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.8.0"
 
   region            = var.region
   environment       = var.environment
@@ -48,7 +51,7 @@ module "k8s_control_plane_sg" {
 
 #-----------------------------------Worker Node Security Group--------------------------------#
 module "k8s_worker_sg" {
-  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.6.0"
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-sg-module.git?ref=v0.8.0"
 
   region            = var.region
   environment       = var.environment
@@ -95,7 +98,7 @@ resource "aws_vpc_security_group_ingress_rule" "k8s" {
 
 #----------------------------------------Kubernetes EC2 Instances---------------------------------#
 module "k8s_ec2" {
-  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-ec2-module.git?ref=v0.23.0"
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-ec2-module.git?ref=v0.25.0"
 
   for_each = var.k8s_nodes
 
@@ -137,7 +140,7 @@ module "k8s_ec2" {
   security_groups = [
     local.k8s_sg_ids[each.value.node_role]
   ]
-  
+
   # Additional tags
   tags = merge(var.tags, {
     node_role = each.value.node_role

@@ -6,11 +6,21 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "description" {
+  description = "Description for which the security group is being created."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.description)) >= 10
+    error_message = "Description must contain at least 10 characters."
+  }
+}
+
 variable "tags" {
   description = "default tags"
   type        = map(string)
   default = {
-    "env" = "Dev"
+    "env" = "POC"
   }
 }
 

@@ -98,7 +98,7 @@ resource "aws_vpc_security_group_ingress_rule" "k8s" {
 
 #----------------------------------------Kubernetes EC2 Instances---------------------------------#
 module "k8s_ec2" {
-  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-ec2-module.git?ref=v0.25.0"
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-ec2-module.git?ref=v0.26.0"
 
   for_each = var.k8s_nodes
 

@@ -91,3 +91,56 @@ resource "aws_vpc_security_group_ingress_rule" "k8s" {
     Name = each.key
   })
 }
+
+
+#----------------------------------------Kubernetes EC2 Instances---------------------------------#
+module "k8s_ec2" {
+  source = "git::https://github.com/CHERUKURIPRAVEEN/aws-ec2-module.git?ref=v0.23.0"
+
+  for_each = var.k8s_nodes
+
+  # Common tags
+  region           = var.region
+  environment      = var.environment
+  environment_code = var.environment_code
+  project          = var.project
+  owner            = var.owner
+  app_owner        = var.app_owner
+
+  # Node-specific configuration
+  application         = each.value.application
+  application_code    = each.value.application_code
+  description         = each.value.description
+  availability_zone   = each.value.availability_zone
+  instance_type       = each.value.instance_type
+  os_disk_size        = each.value.os_disk_size
+  number_of_instances = each.value.number_of_instances
+
+  # AMI configuration
+  ami_name  = var.k8s_ec2_config.ami_name
+  ami_owner = var.k8s_ec2_config.ami_owner
+
+  # IAM and instance configuration
+  instance_role       = var.k8s_ec2_config.instance_role
+  backup              = var.k8s_ec2_config.backup
+  key_pair            = var.k8s_ec2_config.key_pair
+  detailed_monitoring = var.k8s_ec2_config.detailed_monitoring
+  ebs_optimized       = var.k8s_ec2_config.ebs_optimized
+
+  # Network configuration
+  required_vpc_name = data.aws_vpc.k8s.tags["Name"]
+
+  required_public_subnet_name  = var.k8s_ec2_config.required_public_subnet_name
+  required_private_subnet_name = var.k8s_ec2_config.required_private_subnet_name
+
+  # Dynamic security group selection
+  security_groups = [
+    local.k8s_sg_ids[each.value.node_role]
+  ]
+  
+  # Additional tags
+  tags = merge(var.tags, {
+    node_role = each.value.node_role
+    node_name = each.key
+  })
+}

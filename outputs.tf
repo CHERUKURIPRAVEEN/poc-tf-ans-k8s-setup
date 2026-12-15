@@ -18,30 +18,16 @@ output "k8s_security_group_ids" {
   value       = local.k8s_sg_ids
 }
 
-# output "private_ips" {
-#   value = {
-#     for name, mod in module.ec2_instance :
-#     name => mod.private_ips
-#   }
-# }
+output "k8s_nodes" {
+  description = "Kubernetes node details for Ansible inventory"
 
-# output "aws_internet_gateway_id" {
-#   description = "INTERNET GATEWAY ID"
-#   value       = module.vpc_main.aws_internet_gateway_id
-# }
-# output "aws_route_table_public_id" {
-#   description = "PUBLIC ROUTE TABLE ID"
-#   value       = module.vpc_main.aws_route_table_public_id
-# }
-# output "aws_route_table_private_id" {
-#   description = "PRIVATE ROUTE TABLE ID"
-#   value       = module.vpc_main.aws_route_table_private_id
-# }
-# output "public_subnet_ids" {
-#   description = "The IDs of the public subnets"
-#   value       = module.vpc_main.public_subnet_ids
-# }
-# output "private_subnet_ids" {
-#   description = "The IDs of the private subnets"
-#   value       = module.vpc_main.private_subnet_ids
-# }
+  value = {
+    for key, node in module.k8s_ec2 : key => {
+      node_role      = var.k8s_nodes[key].node_role
+      instance_ids   = node.instance_ids
+      instance_names = node.instance_names
+      private_ips    = node.private_ips
+      private_dns    = node.private_dns
+    }
+  }
+}

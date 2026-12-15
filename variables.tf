@@ -149,79 +149,84 @@ variable "private_subnets" {
 }
 
 #-------------------------------------- EC2 Variables -----------------------------------------#
+variable "k8s_ec2_config" {
+  description = "Common configuration for Kubernetes EC2 instances"
 
-# variable "ami_name" {
-#   description = "AMI Name"
-#   type        = string
-#   default     = "ubuntu"
-# }
+  type = object({
+    ami_name                     = string
+    ami_owner                    = string
+    instance_role                = string
+    backup                       = string
+    key_pair                     = string
+    detailed_monitoring          = bool
+    ebs_optimized                = bool
+    required_public_subnet_name  = string
+    required_private_subnet_name = string
+    user_data_template_name      = string
+  })
+}
 
-# variable "backup" {
-#   description = "Backup to which the EC2 instance belongs. Possible values: 'N/A', 'NonProd', 'Prod'"
-#   type        = string
-#   default     = "N/A"
+variable "k8s_nodes" {
+  description = "Kubernetes control plane and worker node configuration"
 
-#   validation {
-#     condition     = contains(["N/A", "NonProd", "Prod"], var.backup)
-#     error_message = "Backup must be only these values 'N/A', 'NonProd', 'Prod'."
-#   }
-# }
+  type = map(object({
+    application         = string
+    application_code    = string
+    description         = string
+    availability_zone   = string
+    instance_type       = string
+    os_disk_size        = number
+    number_of_instances = number
+    node_role           = string
+  }))
 
-# variable "description" {
-#   description = "Description for which EC2 instance is being created"
-#   type        = string
+  validation {
+    condition = alltrue([
+      for node in values(var.k8s_nodes) :
+      contains(["control_plane", "worker"], node.node_role)
+    ])
 
-#   validation {
-#     condition     = length(var.description) > 9
-#     error_message = "Description value should be minimum of 10 characters"
-#   }
-# }
+    error_message = "Node role must be control_plane or worker."
+  }
 
-# variable "required_vpc_name" {
-#   description = "vpc name"
-#   type        = string
-#   default     = "MANAGEMENT_VPC"
+  validation {
+    condition = alltrue([
+      for node in values(var.k8s_nodes) :
+      node.number_of_instances >= 1 &&
+      node.number_of_instances <= 99 &&
+      floor(node.number_of_instances) == node.number_of_instances
+    ])
 
-#   validation {
-#     condition     = contains(["MANAGEMENT_VPC", "DEV_VPC", "STAGE_VPC", "PREPROD_VPC", "PRODUCTION_VPC"], var.required_vpc_name)
-#     error_message = "VPC name should be one of the allowed values."
-#   }
-# }
+    error_message = "Instance count must be an integer between 1 and 99."
+  }
 
-# variable "instance_role" {
-#   description = "Instance role for the EC2 instance"
-#   type        = string
-#   default     = null
-# }
+  validation {
+    condition = length(distinct([
+      for node in values(var.k8s_nodes) :
+      upper(node.application_code)
+    ])) == length(var.k8s_nodes)
 
-# variable "number_of_instances" {
-#   description = "Number of EC2 instances to be created."
-#   type        = number
-#   default     = 1
+    error_message = "Application codes must be unique."
+  }
 
-#   validation {
-#     condition     = can(regex("^[0-9]{1,2}$", var.number_of_instances))
-#     error_message = "Number of instances value should be number."
-#   }
-# }
+  validation {
+    condition = anytrue([
+      for node in values(var.k8s_nodes) :
+      node.node_role == "control_plane"
+    ])
 
-# variable "user_data_template_name" {
-#   description = "Name of the user data template file (without extension)"
-#   type        = string
-#   default     = "userdata"
-# }
+    error_message = "At least one control plane is required."
+  }
 
-# variable "servers_details" {
-#   description = "Application server definitions"
-#   type = map(object({
-#     instance_type                = string
-#     os_disk_size                 = number
-#     required_public_subnet_name  = string
-#     required_private_subnet_name = string
-#     availability_zone            = string
-#     key_pair                     = string
-#   }))
-# }
+  validation {
+    condition = anytrue([
+      for node in values(var.k8s_nodes) :
+      node.node_role == "worker"
+    ])
+
+    error_message = "At least one worker node is required."
+  }
+}
 
 # #-------------------------------------- SG Variables -----------------------------------------#
 
